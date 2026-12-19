@@ -45,24 +45,20 @@ export default async function setup() {
 	const schemaPath = resolve(directory, "schema.prisma");
 	await writeFile(
 		schemaPath,
-		`generator client {\n  provider = "prisma-client-js"\n  output = "./client"\n}\ndatasource db {\n  provider = "${provider}"\n  url = env("PRISMA_TEST_URL")\n}\n${models.join("\n\n")}\n`,
+		`generator client {\n  provider = "prisma-client-js"\n  output = "./client"\n}\ndatasource db {\n  provider = "${provider}"\n}\n${models.join("\n\n")}\n`,
 	);
 
-	// Neither command connects; the URL only has to parse for the provider.
-	const env = {
-		...process.env,
-		PRISMA_TEST_URL:
-			provider === "sqlite" ? "file:unused.db" : `${provider}://test:test@localhost/unused`,
-	};
-	const prisma = (...args: string[]) => execFileSync("pnpm", ["exec", "prisma", ...args], { env });
-	const ddl = prisma(
-		"migrate",
-		"diff",
-		"--from-empty",
-		"--to-schema-datamodel",
-		schemaPath,
-		"--script",
+	// Prisma 7 reads the connection URL from a config file. Neither command
+	// connects; the URL only has to parse for the provider.
+	const url = provider === "sqlite" ? "file:unused.db" : `${provider}://test:test@localhost/unused`;
+	const configPath = resolve(directory, "prisma.config.ts");
+	await writeFile(
+		configPath,
+		`import { defineConfig } from "prisma/config";\n\nexport default defineConfig({ schema: "schema.prisma", datasource: { url: "${url}" } });\n`,
 	);
+	const prisma = (...args: string[]) =>
+		execFileSync("pnpm", ["exec", "prisma", ...args, "--config", configPath]);
+	const ddl = prisma("migrate", "diff", "--from-empty", "--to-schema", schemaPath, "--script");
 	await writeFile(resolve(directory, "migration.sql"), ddl);
 	prisma("generate", "--schema", schemaPath);
 }

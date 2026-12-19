@@ -2,6 +2,16 @@
 
 All notable changes to `better-auth-mollie`. The project follows [semantic versioning](https://semver.org); until 1.0, a minor version may break things, and every release says so here.
 
+## Unreleased
+
+No public API changes or database migration required.
+
+- Build with tsdown instead of tsup, which cannot build type declarations on TypeScript 7. The package's entry points are unchanged.
+- Develop and test on TypeScript 7, Prisma 7 (through its driver adapters) and newer releases of Better Auth, the Mollie SDK and the database drivers. The supported peer ranges are unchanged.
+- Prisma with MySQL remains incompatible on Prisma 7: the contract diagnostic still reproduces the stale row a losing guarded update returns.
+- Remove the SvelteKit example app.
+- Check out with LF line endings on every platform (`.gitattributes`), so the formatter passes on Windows.
+
 ## 0.2.1
 
 No public API changes or database migration required. Prisma 6 with MySQL is now explicitly documented as incompatible; this release does not fix that upstream adapter defect.

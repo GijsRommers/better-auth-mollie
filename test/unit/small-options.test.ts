@@ -37,10 +37,16 @@ describe("payment records", () => {
 			options: { salesInvoices: { enabled: true, getRecipient: recipient } },
 		});
 		await subscribe(env);
-		await settle();
-		const [invoice] = [...env.fake.salesInvoices.values()];
-		const [record] = await env.payments();
-		expect(record).toMatchObject({ invoice: "created", salesInvoiceId: invoice!.id });
+		// Invoicing runs after the webhook answers; a slow database takes longer than `settle()`.
+		await vi.waitFor(
+			async () => {
+				const [invoice] = [...env.fake.salesInvoices.values()];
+				const [record] = await env.payments();
+				expect(record).toMatchObject({ invoice: "created", salesInvoiceId: invoice?.id });
+				expect(invoice).toBeDefined();
+			},
+			{ timeout: 5_000 },
+		);
 	});
 });
 

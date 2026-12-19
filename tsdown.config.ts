@@ -1,4 +1,4 @@
-import { defineConfig } from "tsup";
+import { defineConfig } from "tsdown";
 
 export default defineConfig({
 	entry: {
@@ -13,6 +13,5 @@ export default defineConfig({
 	clean: true,
 	sourcemap: true,
 	treeshake: true,
-	splitting: true,
-	external: ["better-auth", "mollie-api-typescript", "zod", "sales-tax"],
+	deps: { neverBundle: ["better-auth", "mollie-api-typescript", "zod", "sales-tax"] },
 });

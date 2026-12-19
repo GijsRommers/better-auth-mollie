@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { createPool } from "mysql2/promise";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -19,13 +20,19 @@ afterAll(async () => {
 beforeAll(async () => {
 	const name = `mollie_test_${randomUUID().replaceAll("-", "")}`;
 	const server = process.env.TEST_MYSQL_URL ?? "mysql://root:test@127.0.0.1:53306";
-	const admin = createPool(server);
+	// The disposable server has no TLS; mysql2 and MariaDB then need this to sign in.
+	const open = (uri: string) => createPool({ uri, allowPublicKeyRetrieval: true });
+	const admin = open(server);
 	const url = new URL(server);
 	url.pathname = `/${name}`;
-	const sql = createPool(url.href);
+	const sql = open(url.href);
+	const prismaUrl = new URL(url.href.replace(/^mysql:/, "mariadb:"));
+	prismaUrl.searchParams.set("allowPublicKeyRetrieval", "true");
 	const generated = resolve("test/.generated/mysql");
 	const { PrismaClient } = await import(pathToFileURL(resolve(generated, "client/index.js")).href);
-	const client = new PrismaClient({ datasources: { db: { url: url.href } } });
+	const client = new PrismaClient({
+		adapter: new PrismaMariaDb(prismaUrl.href),
+	});
 	cleanups.push(async () => {
 		await client.$disconnect();
 		await sql.end();
@@ -95,6 +102,6 @@ beforeAll(async () => {
 
 // An unexpected pass means the dependency changed: revalidate billing and
 // revisit support instead of silently treating the known bug as resolved.
-it.fails("Prisma 6/MySQL returns null when a guarded update loses to a committed writer", () => {
+it.fails("Prisma 7/MySQL returns null when a guarded update loses to a committed writer", () => {
 	expect(lost).toBeNull();
 });

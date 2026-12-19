@@ -3,6 +3,9 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaMariaDb } from "@prisma/adapter-mariadb";
+import { PrismaPg } from "@prisma/adapter-pg";
 import type { BetterAuthOptions } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { prismaAdapter } from "better-auth/adapters/prisma";
@@ -28,7 +31,7 @@ export const database = select("TEST_DATABASE", DATABASES);
 export const adapter = select("TEST_ADAPTER", ADAPTERS);
 if (database === "mysql" && adapter === "prisma") {
 	throw new Error(
-		"Prisma 6/MySQL does not honor guarded-update results. Billing is unsupported; run pnpm test:prisma-mysql-contract for the diagnostic.",
+		"Prisma 7/MySQL does not honor guarded-update results. Billing is unsupported; run pnpm test:prisma-mysql-contract for the diagnostic.",
 	);
 }
 
@@ -36,6 +39,13 @@ function select<const T extends readonly string[]>(name: string, allowed: T): T[
 	const value = process.env[name] ?? allowed[0]!;
 	if (!(allowed as readonly string[]).includes(value)) throw new Error(`Unknown ${name}: ${value}`);
 	return value as T[number];
+}
+
+/** The MySQL test URL for Prisma's MariaDB driver, which connects without TLS as well. */
+function mariaDbUrl(url: string) {
+	const parsed = new URL(url.replace(/^mysql:/, "mariadb:"));
+	parsed.searchParams.set("allowPublicKeyRetrieval", "true");
+	return parsed.href;
 }
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -51,6 +61,8 @@ type Connection = {
 	/** Runs generated DDL. */
 	exec(ddl: string): Promise<void>;
 	drizzle(schema: Record<string, unknown>): Parameters<typeof drizzleAdapter>[0];
+	/** Prisma 7 connects through a driver adapter, with a connection of its own. */
+	prisma(): unknown;
 };
 
 /** Any column type the plugin's fields do not use falls back to `string`. */
@@ -122,6 +134,7 @@ const engines: Record<Exclude<typeof database, "memory">, Engine> = {
 					db.exec(ddl);
 				},
 				drizzle: (schema) => drizzleSqlite(db, { schema }),
+				prisma: () => new PrismaBetterSqlite3({ url: `file:${db.name}` }),
 			};
 		},
 	},
@@ -148,6 +161,7 @@ const engines: Record<Exclude<typeof database, "memory">, Engine> = {
 					await db.query(ddl);
 				},
 				drizzle: (schema) => drizzlePostgres(db, { schema }),
+				prisma: () => new PrismaPg({ connectionString: url }),
 			};
 		},
 	},
@@ -164,7 +178,8 @@ const engines: Record<Exclude<typeof database, "memory">, Engine> = {
 		async connect() {
 			const { url, db } = await createServerDatabase(
 				process.env.TEST_MYSQL_URL ?? "mysql://root:test@127.0.0.1:53306",
-				(url) => createPool(url),
+				// The disposable server has no TLS; mysql2 and MariaDB then need this to sign in.
+				(url) => createPool({ uri: url, allowPublicKeyRetrieval: true }),
 				(name) => `\`${name}\``,
 			);
 			return {
@@ -177,6 +192,7 @@ const engines: Record<Exclude<typeof database, "memory">, Engine> = {
 					}
 				},
 				drizzle: (schema) => drizzleMysql(db, { schema, mode: "default" }),
+				prisma: () => new PrismaMariaDb(mariaDbUrl(url)),
 			};
 		},
 	},
@@ -204,7 +220,7 @@ export const databaseTestInstance: typeof getTestInstance = async (options, conf
 		const generated = resolve("test/.generated", database);
 		await connection.exec(await readFile(join(generated, "migration.sql"), "utf8"));
 		const { PrismaClient } = await import(pathToFileURL(join(generated, "client/index.js")).href);
-		const client = new PrismaClient({ datasources: { db: { url: connection.url } } });
+		const client = new PrismaClient({ adapter: connection.prisma() });
 		cleanups.push(() => client.$disconnect());
 		selected = prismaAdapter(client, { provider: engine.prismaProvider });
 	} else {

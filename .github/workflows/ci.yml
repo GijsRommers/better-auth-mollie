@@ -22,9 +22,9 @@ jobs:
       matrix:
         node: [22, 24]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
           cache: pnpm
@@ -35,8 +35,6 @@ jobs:
       - run: pnpm test:memory
       - run: pnpm build
       - run: pnpm lint:package
-      - name: Check the example app
-        run: pnpm --filter better-auth-mollie-example-sveltekit check
 
   adapters:
     name: ${{ matrix.adapter }} / ${{ matrix.database }}${{ matrix.adapter == 'prisma' && matrix.database == 'mysql' && ' (known incompatibility)' || '' }}
@@ -55,9 +53,9 @@ jobs:
       TEST_DATABASE: ${{ matrix.database }}
       TEST_ADAPTER: ${{ matrix.adapter }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -68,7 +66,7 @@ jobs:
       - name: Billing regressions
         if: matrix.adapter != 'prisma' || matrix.database != 'mysql'
         run: pnpm test
-      - name: Known Prisma 6 / MySQL guarded-update incompatibility
+      - name: Known Prisma 7 / MySQL guarded-update incompatibility
         if: matrix.adapter == 'prisma' && matrix.database == 'mysql'
         run: pnpm test:prisma-mysql-contract
 
@@ -81,9 +79,9 @@ jobs:
       MOLLIE_TEST_API_KEY: ${{ secrets.MOLLIE_TEST_API_KEY }}
       MOLLIE_TEST_METHOD: ${{ vars.MOLLIE_TEST_METHOD }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm

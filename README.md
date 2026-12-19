@@ -504,7 +504,7 @@ The billing logic is tested against a stateful fake of the Mollie SDK (including
 - **Hooks are best effort.** `onPaymentPaid` and the other hooks run at most once; a crash at the wrong moment loses one. Derive access from the subscription (`hasActiveSubscription`, `hasSubscriptionAccess`), and make your own invoicing idempotent or use `salesInvoices`, which the sync retries for 30 days. Older missed invoices need manual recovery.
 - **Keep the plugin's data.** Do not delete `subscription`, `molliePayment` or `mollieOperation` rows, and run the migration before deploying a new version (new columns are not backfilled).
 - **Your database must support atomic guarded updates and unique fields.** The plugin relies on Better Auth's `incrementOne` with conditions, and on a second insert of a unique field failing (its locks and payment records). The billing suite covers SQLite and PostgreSQL 17 through Kysely, Drizzle and Prisma, plus MySQL 8.4 through Kysely and Drizzle (the versions pinned in this repository). This tests adapter behavior with a fake Mollie client, not live billing. MongoDB and other adapter versions are not covered.
-- **Prisma 6 with MySQL is incompatible.** In the tested Better Auth 1.7.18 / Prisma 6.19.3 combination, a guarded update that loses to another writer can return a stale row instead of `null`. The plugin can then mistake a failed lease acquisition or state transition for success. Do not use this combination for billing; passing individual lifecycle tests does not establish safety. The dedicated contract diagnostic reproduces the problem. Other Prisma major versions are not validated here.
+- **Prisma with MySQL is incompatible.** In the tested Better Auth 1.7.30 / Prisma 7.10.1 combination (through `@prisma/adapter-mariadb`), as in Prisma 6.19.3 before it, a guarded update that loses to another writer can return a stale row instead of `null`. The plugin can then mistake a failed lease acquisition or state transition for success. Do not use this combination for billing; passing individual lifecycle tests does not establish safety. The dedicated contract diagnostic reproduces the problem. Other Prisma major versions are not validated here.
 - **The memory adapter is for development and tests only.** It does not enforce unique fields, so the plugin's guarantees against concurrent requests do not hold on it, and it orders strings differently when sorting and when comparing. The plugin logs a warning when it runs on it. The unit tests also run on it (`pnpm test:memory`), except those that need unique fields.
 - **Clocks.** Lock leases and deadlines use the application servers' clocks; keep them in sync (NTP).
 
@@ -547,7 +547,7 @@ pnpm test:integration     # against Mollie test mode
 
 The same billing suite covers eight combinations: SQLite and PostgreSQL through
 Kysely, Drizzle and Prisma, plus MySQL through Kysely and Drizzle. Tests assert the selected adapter rather
-than silently falling back to SQLite. Prisma coverage uses the Prisma 6 release in
+than silently falling back to SQLite. Prisma coverage uses the Prisma 7 release in
 the lockfile, not every Prisma major version.
 
 ```bash
@@ -568,7 +568,7 @@ the Prisma client and DDL are generated under `test/.generated/` before the
 workers start. The matrix checks adapter semantics, not an application's own
 migrations, field mappings or relational queries.
 
-Prisma 6/MySQL is excluded from the supported billing matrix. Its separate CI job
+Prisma 7/MySQL is excluded from the supported billing matrix. Its separate CI job
 runs `pnpm test:prisma-mysql-contract`, an expected-failure check for the guarded
 update contract. Database setup and durable-winner checks still fail normally;
 only the incorrect returned loser row is an expected failure. An unexpected pass

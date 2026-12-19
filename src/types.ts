@@ -19,31 +19,16 @@ import type { getSchemaDefinition } from "./schema";
  * `incomplete_expired` when the mandate (first) payment never succeeds.
  */
 export type SubscriptionStatus =
-	| "incomplete"
-	| "incomplete_expired"
-	| "trialing"
-	| "active"
-	| "past_due"
-	| "unpaid"
-	| "canceled";
+	"incomplete" | "incomplete_expired" | "trialing" | "active" | "past_due" | "unpaid" | "canceled";
 
 /** Mollie payment statuses as returned by the Payments API. */
 export type MolliePaymentStatus =
-	| "open"
-	| "pending"
-	| "authorized"
-	| "paid"
-	| "failed"
-	| "canceled"
-	| "expired";
+	"open" | "pending" | "authorized" | "paid" | "failed" | "canceled" | "expired";
 
 export type CustomerType = "user" | "organization";
 
 export type AuthorizeReferenceAction =
-	| "upgrade-subscription"
-	| "list-subscription"
-	| "cancel-subscription"
-	| "restore-subscription";
+	"upgrade-subscription" | "list-subscription" | "cancel-subscription" | "restore-subscription";
 
 type IntervalUnit = "day" | "days" | "week" | "weeks" | "month" | "months";
 
