@@ -185,8 +185,6 @@ export async function recordPayment(
 	});
 }
 
-export { paymentPurpose };
-
 /** What hooks (and sales invoices) receive about a payment. */
 export async function paymentHookData(
 	options: MollieOptions,

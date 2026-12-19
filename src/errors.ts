@@ -4,7 +4,7 @@ import { MOLLIE_ERROR_CODES } from "./error-codes";
 import { OperationInProgressError, OperationSupersededError } from "./operations";
 import { errorMessage, isMollieApiError } from "./utils";
 
-export { InvalidPlansError, PlanConfigurationError, PlanNotConfiguredError } from "./plan-errors";
+export { PlanConfigurationError, PlanNotConfiguredError } from "./plan-errors";
 
 /**
  * Converts an error from a Mollie call into an `APIError` for the client.

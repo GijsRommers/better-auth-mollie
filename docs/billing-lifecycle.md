@@ -1,75 +1,50 @@
-# Billing lifecycle and recovery
+# Billing lifecycle
 
-The subscription row owns access and billing intent. A Mollie payment is an
-observation to apply to that intent, not permission to overwrite it. A status
-alone is insufficient: period dates, payment purpose, cancellation intent and
-the current remote subscription determine whether a payment applies.
+For contributors: how a subscription moves between statuses, and the rules the code relies on.
 
-## Transition boundaries
+The `subscription` row decides access and what should be billed. A Mollie payment is applied to that row only if it fits. The status alone does not tell: the payment's purpose, the period it pays for, a pending cancellation and the row's current Mollie subscription all count.
 
-| Trigger                               | Local effect                                         | Conditions that matter                                                                  |
-| ------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Paid first checkout                   | `incomplete` → `active`                              | Valid plan and mandate; no other subscription covers the billing identity.              |
-| Paid trial verification               | `incomplete` → `trialing`                            | Recorded purpose agrees with the checkout's trial terms.                                |
-| Paid renewal                          | Billing status → `active`; advance period            | Current remote subscription, uncovered billing cycle, no pending cancellation.          |
-| Failed renewal or proration           | `trialing` / `active` → `past_due`                   | Failure belongs to a relevant, unpaid period. Old failures cannot undo later payments.  |
-| Paid recovery                         | `past_due` / `unpaid` → `active`                     | Fresh period and mandate; no later cancellation or recovery superseded it.              |
-| Cancel request                        | Set `cancelAtPeriodEnd`; stop remote billing         | Access continues until `periodEnd`. Local intent survives a remote failure.             |
-| Restore request                       | Clear pending cancellation; reconcile remote billing | Must still be before the cancellation takes effect.                                     |
-| Period ends with pending cancellation | Billing status → `canceled`                          | Apply the cancellation intent and period that were actually observed.                   |
-| Period ends with a scheduled plan     | Apply `pendingPlan`                                  | Does not itself establish payment or extend access.                                     |
-| Grace period expires                  | `past_due` → `unpaid`                                | Sync first processes outstanding paid charges. Request-time transitions do not do this. |
-| Current-period chargeback             | Revoke the affected paid coverage                    | Earlier-period chargebacks are reported without undoing later coverage.                 |
+## Transitions
 
-`src/transitions.ts` owns clock-driven transitions. `src/billing.ts` owns payment
-application and reconciliation; `src/sync.ts` coordinates catch-up. Request
-handlers use `applyDueTransitions` for cancellation and scheduled plans without
-prematurely expiring access while an unprocessed payment may exist.
+| Trigger                           | Effect on the row                                  | Only when                                                                                 |
+| --------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Paid first checkout               | `incomplete` → `active`                            | The plan and mandate are valid, and the reference has no other subscription.              |
+| Paid trial verification           | `incomplete` → `trialing`                          | The recorded purpose matches the checkout's trial terms.                                  |
+| Paid renewal                      | → `active`; the period moves forward               | From the current Mollie subscription, for an unpaid period, with no cancellation pending. |
+| Failed renewal or pro-rata charge | `trialing` / `active` → `past_due`                 | The period it was for is still unpaid. An old failure undoes no later payment.            |
+| Paid recovery                     | `past_due` / `unpaid` → `active`                   | No later cancellation or recovery replaced it.                                            |
+| Cancel request                    | `cancelAtPeriodEnd`; Mollie stops charging         | Access stays until `periodEnd`, also if the call to Mollie fails.                         |
+| Restore request                   | Clears the cancellation; Mollie is scheduled again | The period has not ended.                                                                 |
+| Period ends with a cancellation   | → `canceled`                                       | The cancellation and period are still the ones that were read.                            |
+| Period ends with a scheduled plan | `plan` becomes `pendingPlan`                       | This charges nothing and extends no access.                                               |
+| Grace period ends                 | `past_due` → `unpaid`                              | In the sync only, after it processed every paid charge.                                   |
+| Chargeback of the current period  | → `past_due`; `periodEnd` moves back               | A chargeback of an earlier period is reported and changes nothing.                        |
 
-## Invariants to preserve when changing code
+`src/transitions.ts` holds the transitions that depend only on the clock, `src/billing.ts` applies payments and brings Mollie in line, and `src/sync.ts` is the catch-up run. Request handlers call `applyDueTransitions`, which ends a canceled subscription and applies a scheduled plan. It leaves `past_due` → `unpaid` to the sync, because a paid charge may still be unprocessed.
 
-- An absent lease is `NULL`, not the Unix epoch (which MySQL TIMESTAMP rejects).
-  Existing expired timestamps remain claimable.
-- Serialize decisions on one subscription with its database lease. Re-read
-  after acquiring it, and guard writes with the lease token and expiry.
-- Identity locking prevents two pending subscriptions from both activating.
-- Fence immediately before an external mutation, including inside journal
-  execution. A check before asynchronous journal work is insufficient.
-- Journal external mutations before sending them. Lost responses must recover
-  the original operation, not silently create a fresh charge.
-- Apply a payment only once. Its stored purpose also governs replay, checkout
-  reuse, refunds and hook payloads.
-- Reconciliation must settle existing charges before deciding what Mollie
-  should bill next. Keep that ordering when separating modules.
-- A local payment status moves forward. A replayed old payment cannot extend
-  its coverage to a newer period or revive a canceled subscription.
-- An unapplied duplicate must leave durable refund work. Failed remote sync,
-  refund and invoice work must remain discoverable by the next sync.
-- Hooks are best effort. Access comes from the subscription and its dates,
-  rather than from whether an application hook ran.
+## Rules to keep when changing the code
 
-The existing operations, safety, lifecycle, outcomes, chargeback and recorded
-purpose tests exercise these rules. Run the same scenarios across the database
-matrix when changing guards, comparisons, unique fields, or date storage.
+- A released lock is `NULL`, not the Unix epoch, which MySQL's TIMESTAMP rejects. Rows with an old expired timestamp can still be claimed.
+- Decide about a subscription under its lock (`withSubscriptionLock`). Read the row again after taking the lock, and make every write conditional on still holding it (`lock.held()`).
+- The identity lock keeps two pending subscriptions of one reference from both activating.
+- Call `fence()` right before each Mollie call that changes something, also inside a journaled operation. A check made before other asynchronous work is too early.
+- Journal a Mollie call before making it (`runOperation`), so a lost response is recovered instead of charged again.
+- Apply a payment once. Its recorded purpose also decides replays, checkout reuse, refunds and what hooks receive.
+- Settle the charges that exist before deciding what Mollie should bill next.
+- A payment's status only moves forward. An old payment delivered again cannot extend a newer period or revive a canceled subscription.
+- A duplicate that is not applied leaves a refund that is due. A Mollie update, refund or invoice that failed stays findable for the next sync.
+- Hooks are best effort. Access comes from the subscription and its dates, never from whether a hook ran.
 
-## Establishing operational confidence
+The `operations`, `safety`, `lifecycle`, `outcomes`, `chargebacks` and `recorded-purpose` tests cover these rules. After changing conditions, comparisons, unique fields or how dates are stored, run them on every database (`pnpm test:adapters`).
 
-Database tests use a stateful fake Mollie client. The real test-mode suite
-covers checkout, mandate creation, recurring payment processing and cancellation;
-it does not make Mollie's scheduler run on demand or prove live webhook delivery.
+## What the tests do not show
 
-For a controlled rollout, retain the subscription, payment and operation records
-and capture the following evidence over actual billing cycles:
+The unit tests use a fake Mollie client. The test-mode suite makes a real checkout, mandate, recurring payment and cancellation, but it cannot make Mollie's scheduler run, and it does not show that webhooks arrive in production. When you start billing with the plugin, check over a few real cycles that:
 
-1. Checkout, webhook and redirect observations converge on the same subscription.
-2. Scheduled renewals advance the expected period once; repeated deliveries do
-   not extend it again.
-3. Failed collections preserve grace-period access, then expire or recover as
-   intended. A late payment does not undo a newer cancellation.
-4. Cancellation stops remote billing while preserving already-paid access.
-5. Sync runs on schedule. Investigate recurring `errors`, outstanding refunds,
-   missing invoices and unresolved operations, rather than counting a successful
-   cron invocation as successful reconciliation.
+1. a checkout's webhook and redirect end on the same subscription;
+2. a renewal moves the period forward once, also when its webhook arrives twice;
+3. a failed charge keeps access for the grace period, and the subscription then ends or recovers;
+4. a cancellation stops Mollie's charges and keeps the access already paid for;
+5. the sync runs on schedule and its `errors` stay empty. A refund, invoice or operation that keeps coming back needs a look.
 
-This is an evidence checklist, not a claim that those production cycles have
-already been observed. Do not delete billing records to clear an outstanding item.
+Do not delete billing rows to make an error go away.

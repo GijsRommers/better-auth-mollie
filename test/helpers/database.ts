@@ -27,11 +27,11 @@ const DATABASES = ["sqlite", "postgres", "mysql", "memory"] as const;
 const ADAPTERS = ["kysely", "drizzle", "prisma"] as const;
 
 /** The engine and the Better Auth adapter this run tests (`TEST_DATABASE`, `TEST_ADAPTER`). */
-export const database = select("TEST_DATABASE", DATABASES);
+const database = select("TEST_DATABASE", DATABASES);
 export const adapter = select("TEST_ADAPTER", ADAPTERS);
 if (database === "mysql" && adapter === "prisma") {
 	throw new Error(
-		"Prisma 7/MySQL does not honor guarded-update results. Billing is unsupported; run pnpm test:prisma-mysql-contract for the diagnostic.",
+		"Prisma with MySQL is not supported (see Known limits in the README). Run pnpm test:prisma-mysql-contract instead.",
 	);
 }
 

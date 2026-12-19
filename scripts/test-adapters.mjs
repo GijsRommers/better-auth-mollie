@@ -4,7 +4,7 @@ for (const database of ["sqlite", "postgres", "mysql"]) {
 	for (const adapter of ["kysely", "drizzle", "prisma"]) {
 		if (database === "mysql" && adapter === "prisma") {
 			console.log(
-				"Skipping unsupported Prisma 7/MySQL billing; run pnpm test:prisma-mysql-contract for the known incompatibility.",
+				"Skipping prisma / mysql, which is not supported: see pnpm test:prisma-mysql-contract.",
 			);
 			continue;
 		}

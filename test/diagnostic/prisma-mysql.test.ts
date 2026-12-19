@@ -15,8 +15,8 @@ afterAll(async () => {
 	for (const cleanup of cleanups.reverse()) await cleanup();
 });
 
-// Setup and winner checks deliberately live outside it.fails: connection errors,
-// migration errors, or a wrong durable winner must fail CI normally.
+// Everything but the stale row is checked here, outside `it.fails`: a connection
+// or migration error, or the wrong writer winning, must fail the run.
 beforeAll(async () => {
 	const name = `mollie_test_${randomUUID().replaceAll("-", "")}`;
 	const server = process.env.TEST_MYSQL_URL ?? "mysql://root:test@127.0.0.1:53306";
@@ -100,8 +100,8 @@ beforeAll(async () => {
 	expect(stored.mollieId).toBe("winner");
 });
 
-// An unexpected pass means the dependency changed: revalidate billing and
-// revisit support instead of silently treating the known bug as resolved.
-it.fails("Prisma 7/MySQL returns null when a guarded update loses to a committed writer", () => {
+// Why Prisma with MySQL is not supported. Once this stops failing, Prisma or
+// Better Auth fixed it: run the billing tests on that combination again.
+it.fails("Prisma/MySQL returns null when a guarded update loses to a committed writer", () => {
 	expect(lost).toBeNull();
 });

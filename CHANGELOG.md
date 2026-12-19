@@ -4,22 +4,20 @@ All notable changes to `better-auth-mollie`. The project follows [semantic versi
 
 ## Unreleased
 
-No public API changes or database migration required.
+No breaking changes and no schema changes.
 
-- Build with tsdown instead of tsup, which cannot build type declarations on TypeScript 7. The package's entry points are unchanged.
-- Develop and test on TypeScript 7, Prisma 7 (through its driver adapters) and newer releases of Better Auth, the Mollie SDK and the database drivers. The supported peer ranges are unchanged.
-- Prisma with MySQL remains incompatible on Prisma 7: the contract diagnostic still reproduces the stale row a losing guarded update returns.
-- Remove the SvelteKit example app.
-- Check out with LF line endings on every platform (`.gitattributes`), so the formatter passes on Windows.
+- Built with tsdown instead of tsup, which cannot build type declarations on TypeScript 7. The entry points are the same.
+- Tested on Prisma 7. Prisma with MySQL still has the problem described under 0.2.1.
+- The SvelteKit example is gone.
 
 ## 0.2.1
 
-No public API changes or database migration required. Prisma 6 with MySQL is now explicitly documented as incompatible; this release does not fix that upstream adapter defect.
+No breaking changes and no schema changes.
 
-- Released subscription locks now use `NULL` instead of the Unix epoch, which MySQL TIMESTAMP rejects. The existing nullable column needs no migration; older expired leases remain supported.
-- Run billing regressions across eight SQL engine/adapter combinations in CI. Prisma 6/MySQL is explicitly incompatible because a losing guarded update can return a stale row; retain a separate expected-failure contract diagnostic. Add disposable local databases and `pnpm test:adapters`.
-- Fix synchronization in the operation replay test: wait for the original outbound call before starting its retry, so the retry cannot consume the original call's pause.
-- Separate clock-driven transitions from sync orchestration and document the lifecycle invariants and operational validation steps.
+- A released subscription lock is stored as `NULL` instead of the Unix epoch, which MySQL's TIMESTAMP rejects. Existing rows need no migration.
+- Do not use Prisma with MySQL: a guarded update that loses to another writer can return a stale row there, which breaks the plugin's locks. See [Known limits](README.md#known-limits); `pnpm test:prisma-mysql-contract` reproduces it.
+- The billing tests run in CI on SQLite, PostgreSQL and MySQL through Kysely, Drizzle and Prisma. `pnpm test:adapters` runs them locally, with databases from `test/compose.yaml`.
+- The clock-driven transitions have their own module, and [docs/billing-lifecycle.md](docs/billing-lifecycle.md) describes the lifecycle and the rules the code relies on.
 
 ## 0.2.0
 

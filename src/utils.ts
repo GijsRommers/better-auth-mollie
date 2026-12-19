@@ -277,7 +277,7 @@ const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
  * can never set them, whether or not the plugin sets them itself (e.g. the
  * tax keys when no tax is configured).
  */
-export const RESERVED_METADATA_KEYS: ReadonlySet<string> = new Set([
+const RESERVED_METADATA_KEYS: ReadonlySet<string> = new Set([
 	"subscriptionId",
 	"referenceId",
 	"plan",

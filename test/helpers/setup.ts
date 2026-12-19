@@ -14,7 +14,7 @@ import type {
 import { databaseTestInstance as getTestInstance, adapter as selectedAdapter } from "./database";
 import { createFakeMollie, type FakeMollie } from "./fake-mollie";
 
-export const BASE_URL = "http://app.example.com";
+const BASE_URL = "http://app.example.com";
 export const AUTH_URL = `${BASE_URL}/api/auth`;
 
 export const PLANS: MolliePlan[] = [
