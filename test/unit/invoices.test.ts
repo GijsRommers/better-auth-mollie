@@ -45,7 +45,8 @@ describe("sales invoices", () => {
 		const { payment } = await env.checkout("starter");
 		env.fake.completePayment(payment.id, "paid");
 		await env.webhook(`id=${payment.id}`);
-		await settle();
+		// Invoicing runs after the webhook answers; a slow database takes longer than `settle()`.
+		await vi.waitFor(() => expect(onInvoiceCreated).toHaveBeenCalledTimes(1), { timeout: 5_000 });
 
 		const [invoice] = [...env.fake.salesInvoices.values()];
 		expect(invoice?.request).toMatchObject({

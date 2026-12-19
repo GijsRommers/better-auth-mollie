@@ -7,6 +7,4 @@ coverage/
 .env.*
 !.env.example
 *.log
-.svelte-kit/
-examples/*/build/
 test/.generated/

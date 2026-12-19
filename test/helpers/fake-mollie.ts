@@ -107,7 +107,7 @@ export type FakeSalesInvoice = {
 	createdAt: string;
 };
 
-export type FakeCall = { method: string; args: unknown[] };
+type FakeCall = { method: string; args: unknown[] };
 
 export function mollieError(statusCode: number, message = `Mollie error ${statusCode}`) {
 	return Object.assign(new Error(message), { name: "ErrorResponse", statusCode });

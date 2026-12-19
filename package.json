@@ -66,8 +66,8 @@
 		"provenance": true
 	},
 	"scripts": {
-		"build": "tsup",
-		"dev": "tsup --watch",
+		"build": "tsdown",
+		"dev": "tsdown --watch",
 		"typecheck": "tsc --noEmit",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write .",
@@ -89,24 +89,27 @@
 		"mollie-api-typescript": "^1.12.44"
 	},
 	"devDependencies": {
-		"@arethetypeswrong/cli": "0.18.5",
-		"@biomejs/biome": "2.6.5",
-		"@prisma/client": "6.19.3",
+		"@arethetypeswrong/cli": "0.18.6",
+		"@biomejs/biome": "2.6.11",
+		"@prisma/adapter-better-sqlite3": "7.10.1",
+		"@prisma/adapter-mariadb": "7.10.1",
+		"@prisma/adapter-pg": "7.10.1",
+		"@prisma/client": "7.10.1",
 		"@types/better-sqlite3": "9.6.0",
-		"@types/node": "24.19.2",
+		"@types/node": "26.6.12",
 		"@types/pg": "8.23.1",
-		"better-auth": "1.7.18",
-		"better-sqlite3": "13.0.3",
+		"better-auth": "1.7.30",
+		"better-sqlite3": "13.2.0",
 		"drizzle-orm": "0.45.4",
-		"mollie-api-typescript": "1.12.44",
-		"mysql2": "3.24.6",
+		"mollie-api-typescript": "1.13.8",
+		"mysql2": "3.27.0",
 		"pg": "8.23.1",
-		"playwright": "1.65.0",
-		"prisma": "6.19.3",
+		"playwright": "1.66.1",
+		"prisma": "7.10.1",
 		"publint": "0.3.25",
-		"tsup": "9.0.0",
-		"typescript": "5.9.3",
-		"vitest": "5.1.0"
+		"tsdown": "0.23.10",
+		"typescript": "7.1.2",
+		"vitest": "5.1.2"
 	},
 	"engines": {
 		"node": ">=20"

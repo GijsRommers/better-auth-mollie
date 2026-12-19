@@ -6,7 +6,7 @@
 		"useIgnoreFile": true
 	},
 	"files": {
-		"includes": ["**", "!**/dist", "!**/.svelte-kit", "!**/node_modules", "!**/*.svelte"]
+		"includes": ["**", "!**/dist", "!**/node_modules"]
 	},
 	"formatter": {
 		"enabled": true,
